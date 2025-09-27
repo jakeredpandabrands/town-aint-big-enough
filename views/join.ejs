@@ -1,20 +1,33 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Join Town</title>
     <link rel="stylesheet" type="text/css" href="/css/styles.css">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 </head>
 <body>
     <header>
-        <h1>Settle in an Existing Town</h1>
+        <h1>🏘️ Settle in an Existing Town</h1>
+        <p>Join a town using the code from the mayor</p>
     </header>
     <main>
         <form action="/join" method="POST">
-            <input type="text" name="townCode" placeholder="Enter Town Code" required>
-            <input type="text" name="playerName" placeholder="Enter Your Name" required>
-            <button type="submit">Join the Town</button>
+            <div class="form-group">
+                <label for="townCode">🏜️ Town Code</label>
+                <input type="text" id="townCode" name="townCode" placeholder="Enter Town Code (e.g., DEADWOOD)" required>
+            </div>
+            <div class="form-group">
+                <label for="playerName">🤠 Your Name</label>
+                <input type="text" id="playerName" name="playerName" placeholder="Enter Your Name" required>
+            </div>
+            <button type="submit" class="option-button">🚀 Join the Town</button>
         </form>
+        
+        <div class="game-info">
+            <h3>💡 Need a Town Code?</h3>
+            <p>Ask the person who started the game for the town code. It's usually the town name in all caps.</p>
+        </div>
     </main>
     <script>
         document.addEventListener('DOMContentLoaded', function() {

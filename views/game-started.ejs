@@ -1,23 +1,362 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>Game Started</title>
-    <link rel="stylesheet" type="text/css" href="/css/styles.css">
+    <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= player.role %> - <%= townCode %></title>
+    <link rel="stylesheet" type="text/css" href="/css/styles.css">
 </head>
 <body>
     <header>
-        <h1>Game Started</h1>
+        <h1>🏜️ <%= townCode %></h1>
+        <p id="game-phase">Game Phase: <span class="status-indicator" id="phase-indicator">Loading...</span></p>
     </header>
+    
     <main>
-        <p>Welcome to the game, <strong><%= player.name %></strong>!</p>
-        <p>You are: <strong><%= player.role %></strong></p>
-        <% if (sheriff) { %>
-            <p>The Sheriff is: <strong><%= sheriff.name %></strong></p>
+        <!-- Player Role Card -->
+        <div class="role-card">
+            <h2 class="role-title">🎭 Your Role: <%= player.role %></h2>
+            <p class="alignment-<%= player.alignment.toLowerCase() %>">
+                <strong>Alignment: <%= player.alignment %></strong>
+            </p>
+            <div class="game-info">
+                <h3>📖 Your Story</h3>
+                <p><%= player.bio %></p>
+            </div>
+            <div class="game-info">
+                <h3>⚡ Your Abilities</h3>
+                <p><%= player.abilities %></p>
+            </div>
+        </div>
+
+        <!-- Curfew Controls (Mayor Only) -->
+        <% if (isMayor) { %>
+            <div class="curfew-controls">
+                <h3>🎯 Mayor Controls</h3>
+                <p id="curfew-status" class="curfew-status">Curfew Status: <span id="curfew-indicator">Loading...</span></p>
+                <button id="toggle-curfew" class="option-button">
+                    <span id="curfew-button-text">Loading...</span>
+                </button>
+            </div>
+        <% } else { %>
+            <div class="game-info">
+                <h3>🎯 Curfew Status</h3>
+                <p id="curfew-status">Curfew Status: <span id="curfew-indicator">Loading...</span></p>
+                <p id="curfew-message">Only the mayor can control curfew</p>
+            </div>
         <% } %>
-        <% if (mostWanted) { %>
-            <p><%= townCode %>'s Most Wanted is: <strong><%= mostWanted.name %></strong></p>
-        <% } %>
+
+        <!-- Action Prompt (During Night Phase) -->
+        <div id="action-prompt" class="action-prompt hidden">
+            <h3 class="action-title">🌙 Your Turn to Act</h3>
+            <p class="action-description" id="action-description"></p>
+            <div id="action-options"></div>
+            <button id="submit-action" class="option-button hidden">Submit Action</button>
+        </div>
+
+        <!-- Game Status -->
+        <div class="game-info">
+            <h3>📊 Game Status</h3>
+            <p><strong>Game Phase:</strong> <span id="game-state"><%= gameState %></span></p>
+            <p><strong>Curfew:</strong> <span id="curfew-display"><%= curfew ? 'ON' : 'OFF' %></span></p>
+            <p id="game-instructions"></p>
+        </div>
+
+        <!-- Other Players (Limited Info) -->
+        <div class="game-info">
+            <h3>👥 Other Players</h3>
+            <p>You can see other players but not their roles or alignments.</p>
+            <p><em>Use your detective skills to figure out who's on your side!</em></p>
+        </div>
+
+        <!-- Win Condition Display -->
+        <div id="win-condition" class="game-info hidden">
+            <h3>🏆 Game Result</h3>
+            <p id="win-message"></p>
+        </div>
     </main>
+
+    <!-- Socket.io client -->
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const townCode = "<%= townCode %>";
+        const playerName = "<%= playerName %>";
+        const isMayor = <%= isMayor %>;
+        const currentGameState = "<%= gameState %>";
+        const currentCurfew = <%= curfew %>;
+        
+        // Socket.io connection
+        const socket = io();
+        
+        // DOM elements
+        const phaseIndicator = document.getElementById('phase-indicator');
+        const curfewIndicator = document.getElementById('curfew-indicator');
+        const curfewStatus = document.getElementById('curfew-status');
+        const toggleCurfewButton = document.getElementById('toggle-curfew');
+        const curfewButtonText = document.getElementById('curfew-button-text');
+        const actionPrompt = document.getElementById('action-prompt');
+        const actionDescription = document.getElementById('action-description');
+        const actionOptions = document.getElementById('action-options');
+        const submitActionButton = document.getElementById('submit-action');
+        const gameStateDisplay = document.getElementById('game-state');
+        const curfewDisplay = document.getElementById('curfew-display');
+        const gameInstructions = document.getElementById('game-instructions');
+        const winCondition = document.getElementById('win-condition');
+        const winMessage = document.getElementById('win-message');
+        
+        let currentAction = null;
+        let selectedTarget = null;
+        
+        // Join the game room
+        socket.emit('joinGame', { townCode, playerName });
+        
+        // Socket event listeners
+        socket.on('gameState', (data) => {
+            console.log('Game state received:', data);
+            updateGameDisplay(data);
+        });
+        
+        socket.on('curfewToggled', (data) => {
+            console.log('Curfew toggled:', data);
+            updateCurfewDisplay(data);
+            updateActionPrompt(data);
+        });
+        
+        socket.on('actionRequired', (data) => {
+            console.log('Action required:', data);
+            showActionPrompt(data);
+        });
+        
+        socket.on('gameEnded', (data) => {
+            console.log('Game ended:', data);
+            showWinCondition(data);
+        });
+        
+        socket.on('error', (data) => {
+            console.error('Socket error:', data);
+            showError(data.message);
+        });
+        
+        // Update game display
+        function updateGameDisplay(data) {
+            if (data.gameState) {
+                gameStateDisplay.textContent = data.gameState;
+                updatePhaseIndicator(data.gameState);
+                updateGameInstructions(data.gameState, data.curfew);
+            }
+            
+            if (data.curfew !== undefined) {
+                updateCurfewDisplay(data);
+            }
+        }
+        
+        // Update phase indicator
+        function updatePhaseIndicator(gameState) {
+            const phaseMap = {
+                'LOBBY': { text: '🏛️ Lobby', class: 'status-lobby' },
+                'ROLE_ASSIGNMENT': { text: '🎭 Assigning Roles', class: 'status-lobby' },
+                'DAY_PHASE': { text: '☀️ Day Phase', class: 'status-day' },
+                'NIGHT_PHASE': { text: '🌙 Night Phase', class: 'status-night' },
+                'VOTING': { text: '🗳️ Voting', class: 'status-day' },
+                'GAME_END': { text: '🏆 Game Over', class: 'status-lobby' }
+            };
+            
+            const phase = phaseMap[gameState] || { text: gameState, class: 'status-lobby' };
+            phaseIndicator.textContent = phase.text;
+            phaseIndicator.className = `status-indicator ${phase.class}`;
+        }
+        
+        // Update curfew display
+        function updateCurfewDisplay(data) {
+            const isCurfewOn = data.curfew;
+            curfewIndicator.textContent = isCurfewOn ? '🌙 ON' : '☀️ OFF';
+            curfewIndicator.className = `status-indicator ${isCurfewOn ? 'status-night' : 'status-day'}`;
+            curfewDisplay.textContent = isCurfewOn ? 'ON' : 'OFF';
+            
+            if (isMayor) {
+                curfewButtonText.textContent = isCurfewOn ? '🌅 End Curfew (Day Phase)' : '🌙 Start Curfew (Night Phase)';
+            }
+        }
+        
+        // Update game instructions
+        function updateGameInstructions(gameState, curfew) {
+            let instructions = '';
+            
+            switch (gameState) {
+                case 'DAY_PHASE':
+                    instructions = curfew ? 
+                        '🌙 Curfew is ON - Use your phone for night actions' :
+                        '☀️ Curfew is OFF - Discuss strategy in person';
+                    break;
+                case 'NIGHT_PHASE':
+                    instructions = '🌙 Night Phase - Complete your actions when prompted';
+                    break;
+                case 'VOTING':
+                    instructions = '🗳️ Voting Phase - Cast your vote';
+                    break;
+                case 'GAME_END':
+                    instructions = '🏆 Game Over - Check the results below';
+                    break;
+                default:
+                    instructions = '🎮 Game in progress - Follow the prompts';
+            }
+            
+            gameInstructions.textContent = instructions;
+        }
+        
+        // Show action prompt
+        function showActionPrompt(actionData) {
+            currentAction = actionData;
+            actionPrompt.classList.remove('hidden');
+            
+            // Map action types to descriptions
+            const actionDescriptions = {
+                'selectDeputy': 'Choose a deputy to help you enforce the law',
+                'selectHenchmen': 'Choose 2 henchmen to help with your schemes',
+                'swindle': 'Choose someone to swindle',
+                'investigate': 'Investigate to learn about deputies and henchmen',
+                'getDrunk': 'Choose someone to get drunk (they lose abilities next day)',
+                'protect': 'Choose someone to protect from harm',
+                'track': 'Choose someone to track and see their actions',
+                'revealAlignment': 'Choose someone to reveal their alignment',
+                'lasso': 'Choose someone to lasso (prevents their actions)',
+                'bribe': 'Choose someone to bribe for information',
+                'chooseSide': 'Choose to side with law or outlaws',
+                'forgeProtection': 'Choose someone to give protective gear to',
+                'revive': 'Choose someone to revive from elimination'
+            };
+            
+            actionDescription.textContent = actionDescriptions[actionData.actionType] || 'Complete your action';
+            
+            // Create player selection
+            actionOptions.innerHTML = '';
+            const playerSelect = document.createElement('select');
+            playerSelect.id = 'target-select';
+            playerSelect.innerHTML = '<option value="">Choose a target...</option>';
+            
+            // Add players (excluding self)
+            // Note: In a real implementation, you'd get the actual player list
+            const samplePlayers = ['Player 1', 'Player 2', 'Player 3', 'Player 4']; // This would come from server
+            samplePlayers.forEach(player => {
+                if (player !== playerName) {
+                    const option = document.createElement('option');
+                    option.value = player;
+                    option.textContent = player;
+                    playerSelect.appendChild(option);
+                }
+            });
+            
+            actionOptions.appendChild(playerSelect);
+            submitActionButton.classList.remove('hidden');
+        }
+        
+        // Update action prompt based on curfew
+        function updateActionPrompt(data) {
+            if (data.currentAction && data.currentAction.playerName === playerName) {
+                showActionPrompt(data.currentAction);
+            } else {
+                actionPrompt.classList.add('hidden');
+            }
+        }
+        
+        // Show win condition
+        function showWinCondition(data) {
+            winCondition.classList.remove('hidden');
+            winMessage.textContent = data.message || 'Game ended';
+        }
+        
+        // Show error message
+        function showError(message) {
+            const errorDiv = document.createElement('div');
+            errorDiv.className = 'error';
+            errorDiv.textContent = message;
+            document.querySelector('main').insertBefore(errorDiv, document.querySelector('main').firstChild);
+            
+            setTimeout(() => errorDiv.remove(), 5000);
+        }
+        
+        // Toggle curfew (mayor only)
+        async function toggleCurfew() {
+            if (!isMayor) return;
+            
+            try {
+                const response = await fetch(`/toggle-curfew/${townCode}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ playerName })
+                });
+                
+                const result = await response.json();
+                
+                if (result.error) {
+                    showError(result.error);
+                }
+            } catch (error) {
+                console.error('Error toggling curfew:', error);
+                showError('Failed to toggle curfew');
+            }
+        }
+        
+        // Submit action
+        async function submitAction() {
+            const targetSelect = document.getElementById('target-select');
+            const target = targetSelect.value;
+            
+            if (!target) {
+                showError('Please select a target');
+                return;
+            }
+            
+            try {
+                // In a real implementation, you'd send this to the server
+                console.log('Submitting action:', {
+                    playerName,
+                    actionType: currentAction.actionType,
+                    target
+                });
+                
+                // For now, just hide the prompt
+                actionPrompt.classList.add('hidden');
+                showSuccess('Action submitted successfully');
+            } catch (error) {
+                console.error('Error submitting action:', error);
+                showError('Failed to submit action');
+            }
+        }
+        
+        // Show success message
+        function showSuccess(message) {
+            const successDiv = document.createElement('div');
+            successDiv.className = 'success';
+            successDiv.textContent = message;
+            document.querySelector('main').insertBefore(successDiv, document.querySelector('main').firstChild);
+            
+            setTimeout(() => successDiv.remove(), 3000);
+        }
+        
+        // Event listeners
+        if (toggleCurfewButton) {
+            toggleCurfewButton.addEventListener('click', toggleCurfew);
+        }
+        
+        if (submitActionButton) {
+            submitActionButton.addEventListener('click', submitAction);
+        }
+        
+        // Initialize display
+        updateGameDisplay({
+            gameState: currentGameState,
+            curfew: currentCurfew
+        });
+        
+        // Handle page visibility change
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) {
+                socket.emit('joinGame', { townCode, playerName });
+            }
+        });
+    </script>
 </body>
 </html>

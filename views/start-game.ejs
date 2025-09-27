@@ -1,20 +1,37 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Start a New Game</title>
     <link rel="stylesheet" type="text/css" href="/css/styles.css">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 </head>
 <body>
     <header>
-        <h1>Found a New Frontier</h1>
+        <h1>🌟 Found a New Frontier</h1>
+        <p>Create a new town and become the mayor</p>
     </header>
     <main>
         <form action="/start-new-game" method="POST">
-            <input type="text" name="townName" placeholder="Enter Town Name" required>
-            <input type="text" name="playerName" placeholder="Enter Your Name" required>
-            <button type="submit">Start Game</button>
+            <div class="form-group">
+                <label for="townName">🏜️ Town Name</label>
+                <input type="text" id="townName" name="townName" placeholder="Enter Town Name (e.g., Deadwood, Tombstone)" required>
+            </div>
+            <div class="form-group">
+                <label for="playerName">🤠 Your Name</label>
+                <input type="text" id="playerName" name="playerName" placeholder="Enter Your Name" required>
+            </div>
+            <button type="submit" class="option-button">🚀 Create Town & Become Mayor</button>
         </form>
+        
+        <div class="game-info">
+            <h3>👑 Mayor Privileges</h3>
+            <ul style="list-style: disc; padding-left: 1.5rem;">
+                <li>Control when curfew is on or off</li>
+                <li>Start the game when enough players join</li>
+                <li>Guide the flow of the game</li>
+            </ul>
+        </div>
     </main>
 </body>
 </html>
