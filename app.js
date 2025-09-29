@@ -24,6 +24,7 @@ class GameState {
     this.mayor = null;
     this.actions = []; // queue of actions during night phase
     this.currentActionIndex = 0;
+    this.actionHistory = []; // Store all completed actions for future interpreter
     this.roles = this.initializeRoles();
     this.winCondition = null;
   }
@@ -171,6 +172,10 @@ class GameState {
     
     // Roles are revealed in the UI, then we immediately enter DAY phase
     this.gameState = 'DAY_PHASE';
+    
+    // Build the role-based action flow for this game
+    this.buildRoleBasedActionFlow();
+    
     return this.getPlayers();
   }
 
@@ -206,38 +211,105 @@ class GameState {
     return this.curfew;
   }
 
-  buildActionQueue() {
+  buildRoleBasedActionFlow() {
     const players = this.getPlayers();
-    const coreOrder = [
-      'protect', 'track', 'investigate', 'revealAlignment',
-      'lasso', 'forgeProtection', 'revive',
-      'swindle', 'getDrunk', 'bribe', 'chooseSide',
-      'selectDeputy', 'selectHenchmen'
-    ];
+    const actions = [];
 
-    // Build core actions
-    const coreActions = [];
-    coreOrder.forEach(actionType => {
-      const playersWithAction = players.filter(p => p.nightActions.includes(actionType) && p.isAlive && !p.isDrunk);
-      playersWithAction.forEach(p => {
-        coreActions.push({ playerName: p.name, actionType, completed: false, target: null, filler: false });
+    console.log(`Building action flow for ${this.townCode} with ${players.length} players`);
+
+    // 1. MAYOR always acts FIRST (start curfew)
+    const mayor = players.find(p => p.isMayor);
+    if (mayor) {
+      actions.push({
+        playerName: mayor.name,
+        actionType: 'startCurfew',
+        prompt: 'Ready to start the night phase?',
+        options: ['startCurfew'],
+        completed: false,
+        target: null
+      });
+    }
+
+    // 2. SHERIFF acts second (choose deputy)
+    const sheriff = players.find(p => p.role === 'Sheriff');
+    if (sheriff) {
+      actions.push({
+        playerName: sheriff.name,
+        actionType: 'selectDeputy',
+        prompt: 'Choose your deputy from the townsfolk',
+        options: 'target-selection',
+        completed: false,
+        target: null
+      });
+    }
+
+    // 3. BARKEEP acts third (if present)
+    const barkeep = players.find(p => p.role === 'Barkeep');
+    if (barkeep) {
+      actions.push({
+        playerName: barkeep.name,
+        actionType: 'getDrunk',
+        prompt: 'Choose someone to get drunk',
+        options: 'target-selection',
+        completed: false,
+        target: null
+      });
+    }
+
+    // 4. BANKER acts fourth (if present)
+    const banker = players.find(p => p.role === 'Banker');
+    if (banker) {
+      actions.push({
+        playerName: banker.name,
+        actionType: 'sipOrSpit',
+        prompt: 'What do you do?',
+        options: ['sipWhiskey', 'spitInBucket'],
+        completed: false,
+        target: null
+      });
+    }
+
+    // 5. ALL OTHER PLAYERS in ALPHABETICAL ORDER (no ambiguity)
+    const otherPlayers = players
+      .filter(p => 
+        !p.isMayor && 
+        p.role !== 'Sheriff' && 
+        p.role !== 'Barkeep' && 
+        p.role !== 'Banker' && 
+        p.isAlive
+      )
+      .sort((a, b) => a.name.localeCompare(b.name)); // ALPHABETICAL ORDER
+
+    otherPlayers.forEach(player => {
+      actions.push({
+        playerName: player.name,
+        actionType: 'sipOrSpit',
+        prompt: 'What do you do?',
+        options: ['sipWhiskey', 'spitInBucket'],
+        completed: false,
+        target: null
       });
     });
 
-    // Add harmless filler actions for players without a core action (mask ordering)
-    const fillerOptions = ['spit', 'sipWhiskey', 'stareIntoSunset'];
-    const fillers = players
-      .filter(p => p.isAlive && !p.isDrunk && coreActions.findIndex(a => a.playerName === p.name) === -1)
-      .map(p => ({
-        playerName: p.name,
-        actionType: fillerOptions[Math.floor(Math.random() * fillerOptions.length)],
-        completed: false,
-        target: null,
-        filler: true
-      }));
+    this.actions = actions;
+    this.currentActionIndex = 0;
 
-    // Combine and randomize overall order
-    this.actions = [...coreActions, ...fillers].sort(() => Math.random() - 0.5);
+    // Log the complete action sequence for debugging
+    console.log(`Action Flow Built for ${this.townCode}:`);
+    actions.forEach((action, index) => {
+      const roleInfo = action.playerName === mayor?.name ? ' (Mayor)' : 
+                      action.playerName === sheriff?.name ? ' (Sheriff)' : 
+                      action.playerName === barkeep?.name ? ' (Barkeep)' :
+                      action.playerName === banker?.name ? ' (Banker)' : '';
+      console.log(`${index + 1}. ${action.playerName}${roleInfo} → ${action.actionType}`);
+    });
+
+    return this.actions;
+  }
+
+  // Legacy method kept for compatibility - now calls new system
+  buildActionQueue() {
+    return this.buildRoleBasedActionFlow();
   }
 
   getNextAction() {
@@ -277,6 +349,16 @@ class GameState {
     // Complete the action
     currentAction.completed = true;
     currentAction.target = target;
+    
+    // Store in action history for future interpreter
+    this.actionHistory.push({
+      playerName,
+      actionType,
+      target,
+      timestamp: new Date().toISOString(),
+      gameState: this.gameState,
+      curfew: this.curfew
+    });
     
     // Advance to next action
     this.currentActionIndex++;
@@ -319,6 +401,7 @@ class GameState {
 
 // Middleware
 app.use(bodyParser.urlencoded({ extended: true }));
+app.use(express.json()); // Add JSON body parser for API endpoints
 app.use(express.static(path.join(__dirname, 'public')));
 app.set('view engine', 'ejs');
 
@@ -554,6 +637,13 @@ app.post('/submit-action/:townCode', (req, res) => {
     }
 
     const game = games.get(townCode);
+    
+    // Handle special actions
+    if (actionType === 'startCurfew') {
+      // Mayor is starting curfew - toggle it on
+      game.toggleCurfew();
+      console.log(`${playerName} started curfew - night phase beginning`);
+    }
     
     // Complete the current action
     const success = game.completeAction(playerName, actionType, target);

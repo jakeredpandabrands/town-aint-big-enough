@@ -33,13 +33,7 @@
             <div class="game-info">
                 <h3>📊 Game Status</h3>
                 <p><strong>Game Phase:</strong> <span id="game-state"><%= gameState %></span></p>
-                <p><strong>Curfew:</strong> <span id="curfew-display"><%= curfew ? 'ON' : 'OFF' %></span></p>
                 <p id="game-instructions"></p>
-            </div>
-
-            <div class="game-info">
-                <h3>🎯 Curfew Status</h3>
-                <p id="curfew-status">Curfew Status: <span id="curfew-indicator">Loading...</span></p>
             </div>
 
             
@@ -99,8 +93,7 @@
         <button class="tab-btn" data-target="view-roles">🧢 Roles</button>
     </nav>
 
-    <!-- Socket.io client -->
-    <script src="/socket.io/socket.io.js"></script>
+    <!-- HTTP Polling - No Socket.io needed -->
     <script>
         const townCode = "<%= townCode %>";
         const playerName = "<%= playerName %>";
@@ -108,43 +101,45 @@
         const currentGameState = "<%= gameState %>";
         const currentCurfew = "<%= curfew ? 'true' : 'false' %>" === "true";
         
-        // Socket.io connection
-        const socket = io();
         let currentAction = null; // Store current action data
+        let selectedTarget = null;
         
         // DOM elements
         const phaseIndicator = document.getElementById('phase-indicator');
-        const curfewIndicator = document.getElementById('curfew-indicator');
-        const curfewStatus = document.getElementById('curfew-status');
-        const toggleCurfewButton = document.getElementById('toggle-curfew');
-        const curfewButtonText = document.getElementById('curfew-button-text');
         const actionPrompt = document.getElementById('action-prompt');
         const actionDescription = document.getElementById('action-description');
         const actionOptions = document.getElementById('action-options');
         const submitActionButton = document.getElementById('submit-action');
         const gameStateDisplay = document.getElementById('game-state');
-        const curfewDisplay = document.getElementById('curfew-display');
         const gameInstructions = document.getElementById('game-instructions');
         const winCondition = document.getElementById('win-condition');
         const winMessage = document.getElementById('win-message');
         
-        let currentAction = null;
-        let selectedTarget = null;
-        
-        // Join the game room
-        socket.emit('joinGame', { townCode, playerName });
-        
-        // Socket event listeners
-        socket.on('gameState', (data) => {
-            console.log('Game state received:', data);
-            updateGameDisplay(data);
-            // Check if it's this player's turn to act
-            updateActionPrompt(data);
-        });
-        
-        // Redundant Socket.io handlers removed - polling now handles all updates
-        
-        // Game start is now handled by page refresh - no socket event needed
+        // HTTP Polling for real-time updates every 3 seconds
+        async function pollGameStatus() {
+            try {
+                const response = await fetch(`/game-status/${townCode}/${playerName}`);
+                const data = await response.json();
+                
+                if (data.error) {
+                    console.error('Polling error:', data.error);
+                    return;
+                }
+
+                // Update game display
+                updateGameDisplay({
+                    gameState: data.gameState,
+                    curfew: data.curfew,
+                    players: data.allPlayers
+                });
+
+                // Update action prompt
+                updateActionPrompt(data);
+                
+            } catch (error) {
+                console.error('HTTP polling failed:', error);
+            }
+        }
         
         // Update game display
         function updateGameDisplay(data) {
@@ -163,28 +158,11 @@
                 };
                 gameStateDisplay.textContent = phaseMap[data.gameState] || data.gameState;
                 updatePhaseIndicator(data.gameState);
-                updateGameInstructions(data.gameState, data.curfew);
+                updateGameInstructions(data.gameState);
             }
             
-            if (data.curfew !== undefined) {
-                updateCurfewDisplay(data);
-            }
+            // Curfew display removed - simplified UI
 
-            // If day and mayor, show action to start curfew
-            if ((data.gameState === 'DAY_PHASE' || data.gameState === 'ROLE_ASSIGNMENT') && isMayor && !data.curfew) {
-                actionPrompt.classList.remove('hidden');
-                document.getElementById('action-title').textContent = '☀️ Daytime in the Square';
-                document.getElementById('action-description').textContent = "Get out there and mingle, it's an election year. When the sun dips low, call it a day to start curfew.";
-                actionOptions.innerHTML = '';
-                if (toggleCurfewButton) {
-                    toggleCurfewButton.remove();
-                }
-                const startBtn = document.createElement('button');
-                startBtn.className = 'option-button';
-                startBtn.textContent = '🌙 Start Curfew';
-                startBtn.addEventListener('click', toggleCurfew);
-                actionOptions.appendChild(startBtn);
-            }
         }
         
         // Update phase indicator
@@ -203,27 +181,14 @@
             phaseIndicator.className = `status-indicator ${phase.class}`;
         }
         
-        // Update curfew display
-        function updateCurfewDisplay(data) {
-            const isCurfewOn = data.curfew;
-            curfewIndicator.textContent = isCurfewOn ? '🌙 ON' : '☀️ OFF';
-            curfewIndicator.className = `status-indicator ${isCurfewOn ? 'status-night' : 'status-day'}`;
-            curfewDisplay.textContent = isCurfewOn ? 'ON' : 'OFF';
-            
-            if (isMayor && typeof curfewButtonText !== 'undefined' && curfewButtonText) {
-                curfewButtonText.textContent = isCurfewOn ? '🌅 End Curfew (Day Phase)' : '🌙 Start Curfew (Night Phase)';
-            }
-        }
         
         // Update game instructions
-        function updateGameInstructions(gameState, curfew) {
+        function updateGameInstructions(gameState) {
             let instructions = '';
             
             switch (gameState) {
                 case 'DAY_PHASE':
-                    instructions = curfew ? 
-                        '🌙 Curfew is ON - Use your phone for night actions' :
-                        '☀️ Curfew is OFF - Discuss strategy in person';
+                    instructions = '☀️ Day Phase - Discuss strategy in person';
                     break;
                 case 'NIGHT_PHASE':
                     instructions = '🌙 Night Phase - Complete your actions when prompted';
@@ -243,12 +208,13 @@
         
         // Show action prompt
         function showActionPrompt(actionData) {
-            console.log('showActionPrompt called with:', actionData);
+            // console.log('showActionPrompt called with:', actionData);
             currentAction = actionData;
             actionPrompt.classList.remove('hidden');
             
             // Map action types to descriptions
             const actionDescriptions = {
+                'startCurfew': 'Start the night phase',
                 'selectDeputy': 'Choose a deputy to help you enforce the law',
                 'selectHenchmen': 'Choose 2 henchmen to help with your schemes',
                 'swindle': 'Choose someone to swindle',
@@ -262,27 +228,34 @@
                 'chooseSide': 'Choose to side with law or outlaws',
                 'forgeProtection': 'Choose someone to give protective gear to',
                 'revive': 'Choose someone to revive from elimination',
-                // Filler actions
                 'spit': 'Take a moment to spit in the dust',
                 'sipWhiskey': 'Take a swig of whiskey to steady your nerves',
+                'spitInBucket': 'Spit in the spittoon',
+                'sipOrSpit': 'Choose your action',
                 'stareIntoSunset': 'Gaze into the distance, lost in thought'
             };
             
+            // Set action title and description
+            document.getElementById('action-title').textContent = '🌙 Your Turn to Act';
             actionDescription.textContent = actionDescriptions[actionData.actionType] || 'Complete your action';
             
             // Create action options
             actionOptions.innerHTML = '';
-            const fillerActions = ['spit', 'sipWhiskey', 'stareIntoSunset'];
             
-            if (fillerActions.includes(actionData.actionType)) {
-                // Filler actions don't need targets, just a button
-                const fillerBtn = document.createElement('button');
-                fillerBtn.className = 'option-button';
-                fillerBtn.textContent = actionDescriptions[actionData.actionType];
-                fillerBtn.addEventListener('click', () => submitActionDirectly(actionData.actionType, null));
-                actionOptions.appendChild(fillerBtn);
-            } else {
-                // Regular actions need target selection
+            // Handle different action types
+            if (actionData.options && Array.isArray(actionData.options)) {
+                // Button-based actions (like startCurfew, sipOrSpit)
+                actionData.options.forEach(option => {
+                    const btn = document.createElement('button');
+                    btn.className = 'option-button';
+                    btn.textContent = actionDescriptions[option] || option;
+                    btn.addEventListener('click', () => {
+                        submitAction(actionData.actionType, null);
+                    });
+                    actionOptions.appendChild(btn);
+                });
+            } else if (actionData.options === 'target-selection') {
+                // Target selection actions (like selectDeputy, getDrunk)
                 const playerSelect = document.createElement('select');
                 playerSelect.id = 'target-select';
                 playerSelect.innerHTML = '<option value="">Choose a target...</option>';
@@ -304,9 +277,9 @@
             }
         }
         
-        // Update action prompt based on curfew
+        // Update action prompt based on polling data
         function updateActionPrompt(data) {
-            if (data.currentAction && data.currentAction.playerName === playerName) {
+            if (data.isMyTurn && data.currentAction) {
                 showActionPrompt(data.currentAction);
                 // Bring action front-and-center
                 actionPrompt.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -338,32 +311,9 @@
             setTimeout(() => errorDiv.remove(), 5000);
         }
         
-        // Toggle curfew (mayor only)
-        async function toggleCurfew() {
-            if (!isMayor) return;
-            
-            try {
-                const response = await fetch(`/toggle-curfew/${townCode}`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({ playerName })
-                });
-                
-                const result = await response.json();
-                
-                if (result.error) {
-                    showError(result.error);
-                }
-            } catch (error) {
-                console.error('Error toggling curfew:', error);
-                showError('Failed to toggle curfew');
-            }
-        }
         
-        // Submit action directly (for filler actions)
-        async function submitActionDirectly(actionType, target) {
+        // Unified action submission function - handles all action types
+        async function submitAction(actionType, target = null) {
             try {
                 const response = await fetch(`/submit-action/${townCode}`, {
                     method: 'POST',
@@ -382,60 +332,7 @@
                 if (result.error) {
                     showError(result.error);
                 } else {
-                    showSuccess('Action completed');
-                    // Show waiting message
-                    document.getElementById('action-title').textContent = '🌙 Stand by, partner';
-                    document.getElementById('action-description').textContent = 'The town\'s a-brewin\'… we\'ll holler when it\'s your move.';
-                    document.getElementById('action-options').innerHTML = '';
-                }
-            } catch (error) {
-                console.error('Error submitting action:', error);
-                showError('Failed to submit action');
-            }
-        }
-        
-        // Submit action
-        async function submitAction() {
-            const targetSelect = document.getElementById('target-select');
-            const target = targetSelect.value;
-            
-            if (!target) {
-                showError('Please select a target');
-                return;
-            }
-            
-            console.log('Submitting action:', {
-                playerName,
-                actionType: currentAction ? currentAction.actionType : 'NO_ACTION',
-                target,
-                currentAction
-            });
-            
-            if (!currentAction) {
-                showError('No current action found');
-                return;
-            }
-            
-            try {
-                // Send action to server
-                const response = await fetch(`/submit-action/${townCode}`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        playerName,
-                        actionType: currentAction ? currentAction.actionType : undefined,
-                        target
-                    })
-                });
-                
-                const result = await response.json();
-                
-                if (result.error) {
-                    showError(result.error);
-                } else {
-                    showSuccess('Action submitted successfully');
+                    showSuccess('Action completed successfully');
                     // Show waiting message
                     document.getElementById('action-title').textContent = '🌙 Stand by, partner';
                     document.getElementById('action-description').textContent = 'The town\'s a-brewin\'… we\'ll holler when it\'s your move.';
@@ -484,72 +381,50 @@
         // Default to Game view
         showView('view-game');
 
-        // Event listeners
-        if (toggleCurfewButton) {
-            toggleCurfewButton.addEventListener('click', toggleCurfew);
-        }
+        // Event listeners removed - curfew now handled through action system
         
         if (submitActionButton) {
-            submitActionButton.addEventListener('click', submitAction);
+            submitActionButton.addEventListener('click', (e) => {
+                const targetSelect = document.getElementById('target-select');
+                const target = targetSelect ? targetSelect.value : null;
+                
+                if (currentAction && currentAction.options === 'target-selection' && !target) {
+                    showError('Please select a target');
+                    return;
+                }
+                
+                if (!currentAction) {
+                    showError('No current action found');
+                    return;
+                }
+                
+                submitAction(currentAction.actionType, target);
+            });
         }
         
-        // Initialize display
+        // Initialize display on page load
         updateGameDisplay({
             gameState: currentGameState,
             curfew: currentCurfew,
-            players: window.__players || []
+            players: []
         });
         
-        // Handle page visibility change
+        // Handle page visibility change (mobile optimization)
         document.addEventListener('visibilitychange', () => {
             if (!document.hidden) {
-                socket.emit('joinGame', { townCode, playerName });
+                // Page became visible, poll immediately
+                pollGameStatus();
             }
         });
 
-        // Polling for game status updates every 3 seconds
-        function pollGameStatus() {
-            fetch(`/game-status/${townCode}/${playerName}`)
-                .then(response => response.json())
-                .then(data => {
-                    if (data.error) {
-                        console.error('Polling error:', data.error);
-                        return;
-                    }
-
-                    // Update game state
-                    updateGameDisplay({
-                        gameState: data.gameState,
-                        curfew: data.curfew,
-                        players: data.allPlayers
-                    });
-
-                    // Check if it's this player's turn
-                    if (data.isMyTurn && data.currentAction) {
-                        showActionPrompt(data.currentAction);
-                    } else {
-                        // Hide action prompt if not their turn
-                        hideActionPrompt();
-                    }
-                })
-                .catch(error => {
-                    console.error('Polling failed:', error);
-                });
-        }
-
-        function hideActionPrompt() {
-            const actionPrompt = document.querySelector('.action-prompt');
-            if (actionPrompt) {
-                actionPrompt.classList.remove('active');
-                actionPrompt.innerHTML = '<h3>🌙 Stand by, partner</h3><p>Waiting for your turn...</p>';
-            }
-        }
-
-        // Start polling every 3 seconds
+        // Start HTTP polling every 3 seconds
         setInterval(pollGameStatus, 3000);
         
         // Poll immediately on page load
         pollGameStatus();
+        
+        // Debug: Check if our code is running
+        console.log('Game page script loaded successfully!');
     </script>
 </body>
 </html>
