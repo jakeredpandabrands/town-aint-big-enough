@@ -12,31 +12,66 @@
         <p>Welcome to the Wild West</p>
     </header>
     <main>
-        <div class="option-container">
-            <form action="/start-game" method="GET">
-                <button class="option-button">
-                    🌟 Found a New Frontier
-                    <small>Start a new game</small>
-                </button>
-            </form>
-            <form action="/join-town" method="GET">
-                <button class="option-button">
-                    🏘️ Settle in an Existing Town
-                    <small>Join a game</small>
-                </button>
-            </form>
-        </div>
-        
-        <div class="game-info">
-            <h3>🎮 How to Play</h3>
-            <ul style="list-style: disc; padding-left: 1.5rem;">
-                <li>One player creates a new town (becomes the mayor)</li>
-                <li>Other players join using the town code</li>
-                <li>Mayor starts the game when 5-10 players have joined</li>
-                <li>Each player gets a unique role with special abilities</li>
-                <li>Work with your team to achieve victory!</li>
-            </ul>
-        </div>
+        <!-- Tabs content containers on landing -->
+        <section id="view-game" class="tab-view">
+            <div class="option-container">
+                <form action="/start-game" method="GET">
+                    <button class="option-button">
+                        🌟 Found a New Frontier
+                        <small>Start a new game</small>
+                    </button>
+                </form>
+                <form action="/join-town" method="GET">
+                    <button class="option-button">
+                        🏘️ Settle in an Existing Town
+                        <small>Join a game</small>
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <section id="view-rules" class="tab-view hidden">
+            <div class="game-info">
+                <h3>📜 Quick Rules</h3>
+                <p><strong>Good:</strong> Arrest the Most Wanted. <strong>Bad:</strong> Steal enough gold to bribe the Mayor.</p>
+                <p>Each round: Two locations appear. Everyone secretly chooses one. Majority wins that location. Good majority + Sheriff/Deputy + target present = arrest. Bad majority = gold stolen.</p>
+            </div>
+        </section>
+
+        <section id="view-roles" class="tab-view hidden">
+            <div class="game-info">
+                <h3>👥 Possible Roles</h3>
+                <ul>
+                    <% Object.keys(allRoles).forEach(function(roleName){ %>
+                        <li class="mb-1">
+                            <strong><%= roleName %></strong> — <em><%= allRoles[roleName].alignment %></em>
+                            <div class="mt-1"><small><%= allRoles[roleName].abilities %></small></div>
+                        </li>
+                    <% }); %>
+                </ul>
+            </div>
+        </section>
     </main>
+
+    <!-- Bottom Tab Navigation -->
+    <nav class="bottom-tabs">
+        <button class="tab-btn active" data-target="view-game">🎮 Game</button>
+        <button class="tab-btn" data-target="view-rules">📜 Rules</button>
+        <button class="tab-btn" data-target="view-roles">🧢 Roles</button>
+    </nav>
+
+    <script>
+        const tabButtons = Array.from(document.querySelectorAll('.tab-btn'));
+        const views = {
+            'view-game': document.getElementById('view-game'),
+            'view-rules': document.getElementById('view-rules'),
+            'view-roles': document.getElementById('view-roles')
+        };
+        function showView(viewId) {
+            Object.keys(views).forEach(id => views[id].classList.toggle('hidden', id !== viewId));
+            tabButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.target === viewId));
+        }
+        tabButtons.forEach(btn => btn.addEventListener('click', () => showView(btn.dataset.target)));
+    </script>
 </body>
 </html>

@@ -38,6 +38,10 @@ main {
   margin: 0 auto;
 }
 
+/* Tab views */
+.tab-view { display: block; }
+.tab-view.hidden { display: none; }
+
 /* Forms */
 form {
   margin-bottom: 1.5rem;
@@ -309,6 +313,24 @@ li:hover {
   margin: 1rem 0;
 }
 
+/* Action prompt prominence */
+.action-prompt.sticky-top {
+  position: sticky;
+  top: 0.5rem;
+  z-index: 50;
+  box-shadow: 0 8px 16px rgba(0,0,0,0.4);
+}
+
+.action-prompt.highlight {
+  animation: pulse 1.2s ease-in-out 3;
+}
+
+@keyframes pulse {
+  0% { box-shadow: 0 0 0 rgba(205,133,63,0.4); }
+  50% { box-shadow: 0 0 24px rgba(205,133,63,0.9); }
+  100% { box-shadow: 0 0 0 rgba(205,133,63,0.4); }
+}
+
 .action-title {
   font-size: 1.2rem;
   font-weight: bold;
@@ -400,4 +422,34 @@ li:hover {
 
 ::-webkit-scrollbar-thumb:hover {
   background: #a0522d;
+}
+
+/* Bottom tab navigation */
+.bottom-tabs {
+  position: sticky;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-around;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  background: rgba(0, 0, 0, 0.6);
+  border-top: 1px solid #8b4513;
+  backdrop-filter: blur(4px);
+}
+
+.tab-btn {
+  flex: 1;
+  background: #1f1f1f;
+  color: #f5deb3;
+  border: 1px solid #8b4513;
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+  font-weight: bold;
+}
+
+.tab-btn.active {
+  background: linear-gradient(45deg, #8b4513, #a0522d);
+  color: white;
 }

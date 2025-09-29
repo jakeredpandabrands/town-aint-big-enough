@@ -13,80 +13,104 @@
     </header>
     
     <main>
-        <!-- Player Role Card -->
-        <div class="role-card">
-            <h2 class="role-title">🎭 Your Role: <%= player.role %></h2>
-            <p class="alignment-<%= player.alignment.toLowerCase() %>">
-                <strong>Alignment: <%= player.alignment %></strong>
-            </p>
-            <div class="game-info">
-                <h3>📖 Your Story</h3>
-                <p><%= player.bio %></p>
+        <!-- Tabs content containers -->
+        <section id="view-game" class="tab-view">
+            <!-- Action Prompt (ALWAYS FRONT-AND-CENTER) -->
+            <div id="action-prompt" class="action-prompt sticky-top">
+                <h3 class="action-title" id="action-title">🌙 Your Turn to Act</h3>
+                <p class="action-description" id="action-description">🕰️ Hold fast, cowpoke… your time to shine is comin'.</p>
+                <div id="action-options"></div>
+                <button id="submit-action" class="option-button hidden">Submit Action</button>
             </div>
-            <div class="game-info">
-                <h3>⚡ Your Abilities</h3>
-                <p><%= player.abilities %></p>
-            </div>
-        </div>
 
-        <!-- Curfew Controls (Mayor Only) -->
-        <% if (isMayor) { %>
-            <div class="curfew-controls">
-                <h3>🎯 Mayor Controls</h3>
-                <p id="curfew-status" class="curfew-status">Curfew Status: <span id="curfew-indicator">Loading...</span></p>
-                <button id="toggle-curfew" class="option-button">
-                    <span id="curfew-button-text">Loading...</span>
-                </button>
+            <!-- Compact header about you -->
+            <div class="role-card">
+                <h2 class="role-title">🎭 Your Role: <%= player.role %></h2>
+                <p class="alignment-<%= player.alignment.toLowerCase() %>"><strong>Alignment: <%= player.alignment %></strong></p>
             </div>
-        <% } else { %>
+
+            <!-- Phase-focused simple view -->
+            <div class="game-info">
+                <h3>📊 Game Status</h3>
+                <p><strong>Game Phase:</strong> <span id="game-state"><%= gameState %></span></p>
+                <p><strong>Curfew:</strong> <span id="curfew-display"><%= curfew ? 'ON' : 'OFF' %></span></p>
+                <p id="game-instructions"></p>
+            </div>
+
             <div class="game-info">
                 <h3>🎯 Curfew Status</h3>
                 <p id="curfew-status">Curfew Status: <span id="curfew-indicator">Loading...</span></p>
-                <p id="curfew-message">Only the mayor can control curfew</p>
             </div>
-        <% } %>
 
-        <!-- Action Prompt (During Night Phase) -->
-        <div id="action-prompt" class="action-prompt hidden">
-            <h3 class="action-title">🌙 Your Turn to Act</h3>
-            <p class="action-description" id="action-description"></p>
-            <div id="action-options"></div>
-            <button id="submit-action" class="option-button hidden">Submit Action</button>
-        </div>
+            
 
-        <!-- Game Status -->
-        <div class="game-info">
-            <h3>📊 Game Status</h3>
-            <p><strong>Game Phase:</strong> <span id="game-state"><%= gameState %></span></p>
-            <p><strong>Curfew:</strong> <span id="curfew-display"><%= curfew ? 'ON' : 'OFF' %></span></p>
-            <p id="game-instructions"></p>
-        </div>
+            <!-- Win Condition Display -->
+            <div id="win-condition" class="game-info hidden">
+                <h3>🏆 Game Result</h3>
+                <p id="win-message"></p>
+            </div>
+        </section>
 
-        <!-- Other Players (Limited Info) -->
-        <div class="game-info">
-            <h3>👥 Other Players</h3>
-            <p>You can see other players but not their roles or alignments.</p>
-            <p><em>Use your detective skills to figure out who's on your side!</em></p>
-        </div>
+        <section id="view-rules" class="tab-view hidden">
+            <div class="game-info">
+                <h3>📜 Quick Rules</h3>
+                <p><strong>Good:</strong> Arrest the Most Wanted. <strong>Bad:</strong> Steal enough gold to bribe the Mayor.</p>
+                <p>Each round: Two locations appear. Everyone secretly chooses one. Majority wins that location. Good majority + Sheriff/Deputy + target present = arrest. Bad majority = gold stolen.</p>
+            </div>
+            <div class="game-info">
+                <h3>📖 Full Rules</h3>
+                <p>See the project README for detailed rules, roles, and examples.</p>
+            </div>
+        </section>
 
-        <!-- Win Condition Display -->
-        <div id="win-condition" class="game-info hidden">
-            <h3>🏆 Game Result</h3>
-            <p id="win-message"></p>
-        </div>
+        <section id="view-roles" class="tab-view hidden">
+            <div class="role-card">
+                <h2 class="role-title">🎭 Your Role: <%= player.role %></h2>
+                <p class="alignment-<%= player.alignment.toLowerCase() %>"><strong>Alignment: <%= player.alignment %></strong></p>
+                <div class="game-info">
+                    <h3>📖 Your Story</h3>
+                    <p><%= player.bio %></p>
+                </div>
+                <div class="game-info">
+                    <h3>⚡ Your Abilities</h3>
+                    <p><%= player.abilities %></p>
+                </div>
+            </div>
+            <div class="game-info">
+                <h3>👥 Other Possible Roles</h3>
+                <ul>
+                    <% Object.keys(allRoles).forEach(function(roleName){ %>
+                        <% if (roleName !== player.role) { %>
+                            <li class="mb-1">
+                                <strong><%= roleName %></strong> — <em><%= allRoles[roleName].alignment %></em>
+                                <div class="mt-1"><small><%= allRoles[roleName].abilities %></small></div>
+                            </li>
+                        <% } %>
+                    <% }); %>
+                </ul>
+            </div>
+        </section>
     </main>
+
+    <!-- Bottom Tab Navigation -->
+    <nav class="bottom-tabs">
+        <button class="tab-btn" data-target="view-game">🎮 Game</button>
+        <button class="tab-btn" data-target="view-rules">📜 Rules</button>
+        <button class="tab-btn" data-target="view-roles">🧢 Roles</button>
+    </nav>
 
     <!-- Socket.io client -->
     <script src="/socket.io/socket.io.js"></script>
     <script>
         const townCode = "<%= townCode %>";
         const playerName = "<%= playerName %>";
-        const isMayor = <%= isMayor %>;
+        const isMayor = "<%= isMayor ? 'true' : 'false' %>" === "true";
         const currentGameState = "<%= gameState %>";
-        const currentCurfew = <%= curfew %>;
+        const currentCurfew = "<%= curfew ? 'true' : 'false' %>" === "true";
         
         // Socket.io connection
         const socket = io();
+        let currentAction = null; // Store current action data
         
         // DOM elements
         const phaseIndicator = document.getElementById('phase-indicator');
@@ -114,39 +138,52 @@
         socket.on('gameState', (data) => {
             console.log('Game state received:', data);
             updateGameDisplay(data);
-        });
-        
-        socket.on('curfewToggled', (data) => {
-            console.log('Curfew toggled:', data);
-            updateCurfewDisplay(data);
+            // Check if it's this player's turn to act
             updateActionPrompt(data);
         });
         
-        socket.on('actionRequired', (data) => {
-            console.log('Action required:', data);
-            showActionPrompt(data);
-        });
+        // Redundant Socket.io handlers removed - polling now handles all updates
         
-        socket.on('gameEnded', (data) => {
-            console.log('Game ended:', data);
-            showWinCondition(data);
-        });
-        
-        socket.on('error', (data) => {
-            console.error('Socket error:', data);
-            showError(data.message);
-        });
+        // Game start is now handled by page refresh - no socket event needed
         
         // Update game display
         function updateGameDisplay(data) {
+            if (Array.isArray(data.players)) {
+                window.__players = data.players;
+            }
             if (data.gameState) {
-                gameStateDisplay.textContent = data.gameState;
+                // Update with user-friendly game state text
+                const phaseMap = {
+                    'LOBBY': 'Waiting for players',
+                    'ROLE_ASSIGNMENT': 'Assigning roles',
+                    'DAY_PHASE': data.curfew ? 'Night Phase' : 'Day Phase',
+                    'NIGHT_PHASE': 'Night Phase',
+                    'VOTING': 'Voting',
+                    'GAME_END': 'Game Over'
+                };
+                gameStateDisplay.textContent = phaseMap[data.gameState] || data.gameState;
                 updatePhaseIndicator(data.gameState);
                 updateGameInstructions(data.gameState, data.curfew);
             }
             
             if (data.curfew !== undefined) {
                 updateCurfewDisplay(data);
+            }
+
+            // If day and mayor, show action to start curfew
+            if ((data.gameState === 'DAY_PHASE' || data.gameState === 'ROLE_ASSIGNMENT') && isMayor && !data.curfew) {
+                actionPrompt.classList.remove('hidden');
+                document.getElementById('action-title').textContent = '☀️ Daytime in the Square';
+                document.getElementById('action-description').textContent = "Get out there and mingle, it's an election year. When the sun dips low, call it a day to start curfew.";
+                actionOptions.innerHTML = '';
+                if (toggleCurfewButton) {
+                    toggleCurfewButton.remove();
+                }
+                const startBtn = document.createElement('button');
+                startBtn.className = 'option-button';
+                startBtn.textContent = '🌙 Start Curfew';
+                startBtn.addEventListener('click', toggleCurfew);
+                actionOptions.appendChild(startBtn);
             }
         }
         
@@ -173,7 +210,7 @@
             curfewIndicator.className = `status-indicator ${isCurfewOn ? 'status-night' : 'status-day'}`;
             curfewDisplay.textContent = isCurfewOn ? 'ON' : 'OFF';
             
-            if (isMayor) {
+            if (isMayor && typeof curfewButtonText !== 'undefined' && curfewButtonText) {
                 curfewButtonText.textContent = isCurfewOn ? '🌅 End Curfew (Day Phase)' : '🌙 Start Curfew (Night Phase)';
             }
         }
@@ -206,6 +243,7 @@
         
         // Show action prompt
         function showActionPrompt(actionData) {
+            console.log('showActionPrompt called with:', actionData);
             currentAction = actionData;
             actionPrompt.classList.remove('hidden');
             
@@ -223,39 +261,64 @@
                 'bribe': 'Choose someone to bribe for information',
                 'chooseSide': 'Choose to side with law or outlaws',
                 'forgeProtection': 'Choose someone to give protective gear to',
-                'revive': 'Choose someone to revive from elimination'
+                'revive': 'Choose someone to revive from elimination',
+                // Filler actions
+                'spit': 'Take a moment to spit in the dust',
+                'sipWhiskey': 'Take a swig of whiskey to steady your nerves',
+                'stareIntoSunset': 'Gaze into the distance, lost in thought'
             };
             
             actionDescription.textContent = actionDescriptions[actionData.actionType] || 'Complete your action';
             
-            // Create player selection
+            // Create action options
             actionOptions.innerHTML = '';
-            const playerSelect = document.createElement('select');
-            playerSelect.id = 'target-select';
-            playerSelect.innerHTML = '<option value="">Choose a target...</option>';
+            const fillerActions = ['spit', 'sipWhiskey', 'stareIntoSunset'];
             
-            // Add players (excluding self)
-            // Note: In a real implementation, you'd get the actual player list
-            const samplePlayers = ['Player 1', 'Player 2', 'Player 3', 'Player 4']; // This would come from server
-            samplePlayers.forEach(player => {
-                if (player !== playerName) {
-                    const option = document.createElement('option');
-                    option.value = player;
-                    option.textContent = player;
-                    playerSelect.appendChild(option);
+            if (fillerActions.includes(actionData.actionType)) {
+                // Filler actions don't need targets, just a button
+                const fillerBtn = document.createElement('button');
+                fillerBtn.className = 'option-button';
+                fillerBtn.textContent = actionDescriptions[actionData.actionType];
+                fillerBtn.addEventListener('click', () => submitActionDirectly(actionData.actionType, null));
+                actionOptions.appendChild(fillerBtn);
+            } else {
+                // Regular actions need target selection
+                const playerSelect = document.createElement('select');
+                playerSelect.id = 'target-select';
+                playerSelect.innerHTML = '<option value="">Choose a target...</option>';
+                
+                // Populate with real player names (excluding self)
+                if (Array.isArray(window.__players)) {
+                    window.__players.forEach(p => {
+                        if (p.name !== playerName) {
+                            const option = document.createElement('option');
+                            option.value = p.name;
+                            option.textContent = p.name;
+                            playerSelect.appendChild(option);
+                        }
+                    });
                 }
-            });
-            
-            actionOptions.appendChild(playerSelect);
-            submitActionButton.classList.remove('hidden');
+                
+                actionOptions.appendChild(playerSelect);
+                submitActionButton.classList.remove('hidden');
+            }
         }
         
         // Update action prompt based on curfew
         function updateActionPrompt(data) {
             if (data.currentAction && data.currentAction.playerName === playerName) {
                 showActionPrompt(data.currentAction);
+                // Bring action front-and-center
+                actionPrompt.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                actionPrompt.classList.add('highlight');
+                setTimeout(() => actionPrompt.classList.remove('highlight'), 2000);
             } else {
-                actionPrompt.classList.add('hidden');
+                // Keep prompt visible with waiting message
+                actionPrompt.classList.remove('hidden');
+                document.getElementById('action-title').textContent = '🌙 Stand by, partner';
+                document.getElementById('action-description').textContent = 'The town\'s a-brewin\'… we\'ll holler when it\'s your move.';
+                document.getElementById('action-options').innerHTML = '';
+                submitActionButton.classList.add('hidden');
             }
         }
         
@@ -299,6 +362,38 @@
             }
         }
         
+        // Submit action directly (for filler actions)
+        async function submitActionDirectly(actionType, target) {
+            try {
+                const response = await fetch(`/submit-action/${townCode}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        playerName,
+                        actionType,
+                        target
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.error) {
+                    showError(result.error);
+                } else {
+                    showSuccess('Action completed');
+                    // Show waiting message
+                    document.getElementById('action-title').textContent = '🌙 Stand by, partner';
+                    document.getElementById('action-description').textContent = 'The town\'s a-brewin\'… we\'ll holler when it\'s your move.';
+                    document.getElementById('action-options').innerHTML = '';
+                }
+            } catch (error) {
+                console.error('Error submitting action:', error);
+                showError('Failed to submit action');
+            }
+        }
+        
         // Submit action
         async function submitAction() {
             const targetSelect = document.getElementById('target-select');
@@ -309,17 +404,44 @@
                 return;
             }
             
+            console.log('Submitting action:', {
+                playerName,
+                actionType: currentAction ? currentAction.actionType : 'NO_ACTION',
+                target,
+                currentAction
+            });
+            
+            if (!currentAction) {
+                showError('No current action found');
+                return;
+            }
+            
             try {
-                // In a real implementation, you'd send this to the server
-                console.log('Submitting action:', {
-                    playerName,
-                    actionType: currentAction.actionType,
-                    target
+                // Send action to server
+                const response = await fetch(`/submit-action/${townCode}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        playerName,
+                        actionType: currentAction ? currentAction.actionType : undefined,
+                        target
+                    })
                 });
                 
-                // For now, just hide the prompt
-                actionPrompt.classList.add('hidden');
-                showSuccess('Action submitted successfully');
+                const result = await response.json();
+                
+                if (result.error) {
+                    showError(result.error);
+                } else {
+                    showSuccess('Action submitted successfully');
+                    // Show waiting message
+                    document.getElementById('action-title').textContent = '🌙 Stand by, partner';
+                    document.getElementById('action-description').textContent = 'The town\'s a-brewin\'… we\'ll holler when it\'s your move.';
+                    document.getElementById('action-options').innerHTML = '';
+                    submitActionButton.classList.add('hidden');
+                }
             } catch (error) {
                 console.error('Error submitting action:', error);
                 showError('Failed to submit action');
@@ -336,6 +458,32 @@
             setTimeout(() => successDiv.remove(), 3000);
         }
         
+        // Tabs logic
+        const tabButtons = Array.from(document.querySelectorAll('.tab-btn'));
+        const views = {
+            'view-game': document.getElementById('view-game'),
+            'view-rules': document.getElementById('view-rules'),
+            'view-roles': document.getElementById('view-roles')
+        };
+
+        function showView(viewId) {
+            Object.keys(views).forEach(id => {
+                if (id === viewId) {
+                    views[id].classList.remove('hidden');
+                } else {
+                    views[id].classList.add('hidden');
+                }
+            });
+            tabButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.target === viewId));
+        }
+
+        tabButtons.forEach(btn => {
+            btn.addEventListener('click', () => showView(btn.dataset.target));
+        });
+
+        // Default to Game view
+        showView('view-game');
+
         // Event listeners
         if (toggleCurfewButton) {
             toggleCurfewButton.addEventListener('click', toggleCurfew);
@@ -348,7 +496,8 @@
         // Initialize display
         updateGameDisplay({
             gameState: currentGameState,
-            curfew: currentCurfew
+            curfew: currentCurfew,
+            players: window.__players || []
         });
         
         // Handle page visibility change
@@ -357,6 +506,50 @@
                 socket.emit('joinGame', { townCode, playerName });
             }
         });
+
+        // Polling for game status updates every 3 seconds
+        function pollGameStatus() {
+            fetch(`/game-status/${townCode}/${playerName}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.error) {
+                        console.error('Polling error:', data.error);
+                        return;
+                    }
+
+                    // Update game state
+                    updateGameDisplay({
+                        gameState: data.gameState,
+                        curfew: data.curfew,
+                        players: data.allPlayers
+                    });
+
+                    // Check if it's this player's turn
+                    if (data.isMyTurn && data.currentAction) {
+                        showActionPrompt(data.currentAction);
+                    } else {
+                        // Hide action prompt if not their turn
+                        hideActionPrompt();
+                    }
+                })
+                .catch(error => {
+                    console.error('Polling failed:', error);
+                });
+        }
+
+        function hideActionPrompt() {
+            const actionPrompt = document.querySelector('.action-prompt');
+            if (actionPrompt) {
+                actionPrompt.classList.remove('active');
+                actionPrompt.innerHTML = '<h3>🌙 Stand by, partner</h3><p>Waiting for your turn...</p>';
+            }
+        }
+
+        // Start polling every 3 seconds
+        setInterval(pollGameStatus, 3000);
+        
+        // Poll immediately on page load
+        pollGameStatus();
     </script>
 </body>
 </html>

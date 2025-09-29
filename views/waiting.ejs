@@ -13,6 +13,22 @@
     </header>
     
     <main>
+        <% if (!isHost) { %>
+            <div class="action-prompt sticky-top">
+                <h3 class="action-title">⏳ Hold your horses…</h3>
+                <p class="action-description">The mayor's fixin' to start the game any minute now.</p>
+            </div>
+        <% } %>
+        <!-- Prominent Start for Mayor -->
+        <% if (isHost) { %>
+            <div class="curfew-controls">
+                <button id="start-game-button" type="button" class="option-button" disabled>
+                    🚀 Start the Game
+                    <small>Waiting for 5-10 players...</small>
+                </button>
+            </div>
+        <% } %>
+
         <div class="game-info">
             <h3>👥 Current Players (<%= players.length %>)</h3>
             <div id="player-list-container">
@@ -44,31 +60,18 @@
             <p id="status-message">Waiting for enough players to join...</p>
         </div>
 
-        <% if (isHost) { %>
-            <div class="curfew-controls">
-                <h3>🎯 Mayor Controls</h3>
-                <button id="start-game-button" type="button" class="option-button" disabled>
-                    🚀 Start the Game
-                    <small>Waiting for 5-10 players...</small>
-                </button>
-            </div>
-        <% } else { %>
+        <% if (!isHost) { %>
             <div class="notice">
                 <p>⏳ Waiting for the mayor to start the game...</p>
             </div>
         <% } %>
-
-        <div class="game-info">
-            <h3>📋 How to Play</h3>
-            <ul style="list-style: disc; padding-left: 1.5rem;">
-                <li>Each player gets a unique role with special abilities</li>
-                <li>Some players are on the side of the law, others are outlaws</li>
-                <li>The mayor controls when curfew is on or off</li>
-                <li>During the day (curfew off), discuss strategy in person</li>
-                <li>During the night (curfew on), use your phone for actions</li>
-                <li>Work with your team to achieve victory!</li>
-            </ul>
-        </div>
+        
+        <!-- Bottom Tabs on Waiting too -->
+        <nav class="bottom-tabs">
+            <button class="tab-btn active" data-target="waiting-view">🎮 Game</button>
+            <a class="tab-btn" href="/">📜 Rules</a>
+            <a class="tab-btn" href="/">🧢 Roles</a>
+        </nav>
     </main>
 
     <!-- Socket.io client -->
@@ -76,7 +79,7 @@
     <script>
         const townCode = "<%= townCode %>";
         const playerName = "<%= playerName %>";
-        const isHost = <%= isHost %>;
+        const isHost = "<%= isHost ? 'true' : 'false' %>" === "true";
         
         // Socket.io connection
         const socket = io();
@@ -87,6 +90,10 @@
         const statusMessage = document.getElementById('status-message');
         const playerCount = document.getElementById('player-count');
         const gameStatus = document.getElementById('game-status');
+        
+        // Initialize with current player data from server
+        const initialPlayers = <%- JSON.stringify(players) %>;
+        updateGameStatus(initialPlayers);
         
         // Join the game room
         socket.emit('joinGame', { townCode, playerName });
@@ -103,10 +110,6 @@
             updateGameStatus(data.players);
         });
         
-        socket.on('gameStarted', (data) => {
-            console.log('Game started:', data);
-            window.location.href = `/game-started/${townCode}/${playerName}`;
-        });
         
         socket.on('error', (data) => {
             console.error('Socket error:', data);
@@ -175,8 +178,9 @@
                 const result = await response.json();
                 
                 if (result.message === 'Game started') {
-                    // Redirect will happen via socket event
                     console.log('Game start request sent');
+                    // Redirect to game page immediately
+                    window.location.href = `/game-started/${townCode}/${playerName}`;
                 } else {
                     showError(result.error || 'Failed to start game');
                 }
@@ -204,22 +208,60 @@
             startGameButton.addEventListener('click', startGame);
         }
         
-        // Auto-refresh player list every 10 seconds as backup
+        // Auto-refresh player list every 3 seconds as backup
         setInterval(async () => {
             try {
                 const response = await fetch(`/api/players/${townCode}`);
-                const players = await response.json();
-                updatePlayerList(players);
-                updateGameStatus(players);
+                const data = await response.json();
+                
+                // Check if game has started and redirect
+                if (data.gameState && data.gameState !== 'LOBBY') {
+                    console.log('Game state changed to:', data.gameState);
+                    console.log('Redirecting to game page...');
+                    window.location.href = `/game-started/${townCode}/${playerName}`;
+                    return;
+                }
+                
+                // Update UI with current data
+                updatePlayerList(data.players);
+                updateGameStatus(data.players);
+                
+                // Update game state display if still in lobby
+                if (data.gameState) {
+                    updateGameState({ gameState: data.gameState });
+                }
             } catch (error) {
                 console.error('Error fetching players:', error);
             }
-        }, 10000);
+        }, 3000);
         
         // Handle page visibility change (mobile optimization)
-        document.addEventListener('visibilitychange', () => {
+        document.addEventListener('visibilitychange', async () => {
             if (!document.hidden) {
-                // Page became visible, refresh data
+                // Page became visible, refresh data immediately
+                try {
+                    const response = await fetch(`/api/players/${townCode}`);
+                    const data = await response.json();
+                    
+                    // Check if game has started while tab was hidden
+                    if (data.gameState && data.gameState !== 'LOBBY') {
+                        console.log('Game started while tab was hidden, redirecting...');
+                        window.location.href = `/game-started/${townCode}/${playerName}`;
+                        return;
+                    }
+                    
+                    // Update UI with fresh data
+                    updatePlayerList(data.players);
+                    updateGameStatus(data.players);
+                    
+                    if (data.gameState) {
+                        updateGameState({ gameState: data.gameState });
+                    }
+                } catch (error) {
+                    console.error('Error refreshing on visibility change:', error);
+                }
+                
+                // Also reconnect socket for real-time updates
                 socket.emit('joinGame', { townCode, playerName });
             }
         });
